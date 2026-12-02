@@ -57,13 +57,20 @@ out in the dialog for x64 programs and vice versa; the script warns if you set o
 - **At Default, a 64-bit program that rewrites the very next instruction and runs straight into
   it gets the old code.** The Intel SDM requires the new code; no x86 hardware was measured here.
   The 32-bit build of the same probe is correct, and *Strict self-modifying code support* (or
-  the Strict / Very strict presets) fixes it. The same probe under Wine+FEX and Wine+Box64 (on
-  an NVIDIA DGX Spark) runs the new code in every case, so among those three the gap is Prism's.
+  the Strict / Very strict presets) fixes it. It reproduces on both measured machines (two SoCs,
+  two Prism builds). The same probe under Wine+FEX and Wine+Box64 (on an NVIDIA DGX Spark) runs
+  the new code in every case, so among those three the gap is Prism's.
 - **No x86 store-ordering violation was observed under Prism, even at "Fast"**, for plain, SSE, x87 and string
   stores, in a message-passing litmus test.
 
 "None seen" means these probes did not see an effect, not that the option does nothing. Full
-data: [`data/win11-26h1-build28000/`](data/win11-26h1-build28000/).
+data, per machine:
+- [`data/win11-26h1-build28000/`](data/win11-26h1-build28000/): NVIDIA RTX Spark, the complete set
+  (dialog survey, x87 probes, both positive controls).
+- [`data/win11-25h2-build26220-x13s/`](data/win11-25h2-build26220-x13s/): Snapdragon 8cx Gen 3. Every
+  behavioural result matches. One difference: at Default, 32-bit CPUID advertises SEP and SYSCALL
+  on the RTX Spark but not on the X13s. The older Prism build is the more plausible cause, but
+  that is not established.
 
 ## Contents
 
@@ -174,12 +181,18 @@ They use a copy of Windows' own `SysWOW64\cmd.exe` in `%TEMP%` and remove their 
 
 ## Scope and honesty
 
-- **Measured on one machine:** an NVIDIA RTX Spark (Microsoft Surface Laptop Ultra), Windows 11
-  Pro 26H1, build 28000.3620, on 2026-12-01. Other Windows builds may add, rename or change
-  flags. Re-run `Survey-PrismDialog.ps1` and `Measure-PrismFlagEffects.ps1` before relying on
+- **Measured on two machines,** on 2026-12-01:
+  - an NVIDIA RTX Spark (Microsoft Surface Laptop Ultra), Windows 11 Pro 26H1, build 28000.3620,
+    Prism 10.0.28000.3614;
+  - a Lenovo ThinkPad X13s (Snapdragon 8cx Gen 3), Windows 11 Pro 25H2, build 26220.9836, Prism
+    10.0.26100.9756.
+
+  The same 15 flag names on both. Every flag effect measured on both matches, and the dialog
+  survey has run only on the RTX Spark so far. Other Windows builds may add, rename or change
+  flags, so re-run `Survey-PrismDialog.ps1` and `Measure-PrismFlagEffects.ps1` before relying on
   the table.
-- **Not yet tested on other Windows on Arm hardware** (e.g. Snapdragon). The flag names come
-  from Windows itself, so they should be the same; the measured effects should be re-checked.
+- **Two machines that differ in both hardware and Windows build** cannot separate the two
+  causes. The one difference found (32-bit CPUID feature bits) is attributed to neither.
 - Results are probe results, not game results.
 
 ## Origin

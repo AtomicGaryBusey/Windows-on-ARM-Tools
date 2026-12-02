@@ -1,0 +1,191 @@
+Each probe run once at Prism Default (no flags) on the ThinkPad X13s, 2026-12-01.
+Built with zig 0.17.1 from Windows-on-ARM-Tools v0.1.6 probes/ (unchanged in v0.1.7).
+
+----- prism-env32 (exit 0) -----
+bits=32
+GetSystemInfo.cpus=8 arch=0
+GetNativeSystemInfo.cpus=8 arch=9
+GetActiveProcessorCount=8
+affinity.process.cpus=8 affinity.system.cpus=8
+threads.landed.distinct_cpus=5 (of 16 threads)
+threads.landed=several cpus
+IsWow64Process2.process=0x014c native=0xaa64
+GetMachineTypeAttributes.I386=0x5 (user=1 kernel=0 wow64=1)
+GetMachineTypeAttributes.AMD64=0x1 (user=1 kernel=0 wow64=0)
+GetMachineTypeAttributes.ARM64=0x3 (user=1 kernel=1 wow64=0)
+module.ntdll=C:\WINDOWS\SYSTEM32\ntdll.dll machine=0x014c chpe=CHPE metadata present (hybrid)
+module.kernel32=C:\WINDOWS\System32\KERNEL32.DLL machine=0x014c chpe=CHPE metadata present (hybrid)
+module.kernelbase=C:\WINDOWS\System32\KERNELBASE.dll machine=0x014c chpe=CHPE metadata present (hybrid)
+module.user32=C:\WINDOWS\System32\user32.dll machine=0x014c chpe=no CHPE metadata (plain x86)
+
+----- prism-env64 (exit 0) -----
+bits=64
+GetSystemInfo.cpus=8 arch=9
+GetNativeSystemInfo.cpus=8 arch=9
+GetActiveProcessorCount=8
+affinity.process.cpus=8 affinity.system.cpus=8
+threads.landed.distinct_cpus=5 (of 16 threads)
+threads.landed=several cpus
+IsWow64Process2.process=0x0000 native=0xaa64
+GetMachineTypeAttributes.I386=0x5 (user=1 kernel=0 wow64=1)
+GetMachineTypeAttributes.AMD64=0x1 (user=1 kernel=0 wow64=0)
+GetMachineTypeAttributes.ARM64=0x3 (user=1 kernel=1 wow64=0)
+module.ntdll=C:\WINDOWS\SYSTEM32\ntdll.dll machine=0x8664 chpe=n/a (64-bit image)
+module.kernel32=C:\WINDOWS\System32\KERNEL32.DLL machine=0x8664 chpe=n/a (64-bit image)
+module.kernelbase=C:\WINDOWS\System32\KERNELBASE.dll machine=0x8664 chpe=n/a (64-bit image)
+module.user32=C:\WINDOWS\System32\user32.dll machine=0x8664 chpe=n/a (64-bit image)
+
+----- prism-smc32 (exit 0) -----
+self-modifying code probe (32-bit process); the Intel SDM requires NEW everywhere
+SMC A rwx-cross      got=0x22222222 NEW
+SMC B rwx-flush      got=0x22222222 NEW
+SMC C rx-protect     got=0x22222222 NEW
+SMC D same-block cold got=0x22222222 NEW
+SMC D same-block hot got=0x22222222 NEW
+RESULT: fresh code ran in every case
+
+----- prism-smc64 (exit 1) -----
+self-modifying code probe (64-bit process); the Intel SDM requires NEW everywhere
+SMC A rwx-cross      got=0x22222222 NEW
+SMC B rwx-flush      got=0x22222222 NEW
+SMC C rx-protect     got=0x22222222 NEW
+SMC D same-block cold got=0x11111111 OLD (stale translation ran)
+SMC D same-block hot got=0x11111111 OLD (stale translation ran)
+RESULT: STALE CODE RAN in at least one case (see above)
+
+----- prism-memorder32 (exit 0) -----
+MP litmus (32-bit process), 262144 iters x 8 rounds per kind
+cpus=8  process affinity=0xff  writer mask=0x4  reader mask=0x8
+MP mov    iters=2097152 violations=0
+MP sse    iters=2097152 violations=0
+MP x87    iters=2097152 violations=0
+MP string iters=2097152 violations=0
+RESULT: no TSO violation observed
+
+----- prism-memorder64 (exit 0) -----
+MP litmus (64-bit process), 262144 iters x 8 rounds per kind
+cpus=8  process affinity=0xff  writer mask=0x4  reader mask=0x8
+MP mov    iters=2097152 violations=0
+MP sse    iters=2097152 violations=0
+MP x87    iters=2097152 violations=0
+MP string iters=2097152 violations=0
+RESULT: no TSO violation observed
+
+----- arm64x-hook64 (exit 0) -----
+ARM64X export inline-hook probe (x64 process)
+--------------------------------------------------------------
+IsWow64Process2: process=0x0000 native=0xaa64 ARM64
+(an x64 process reports process=0x0000: it is not WOW64, even under Prism)
+
+== what x64 code sees at each export ==
+  d3d11!D3D11CreateDevice @ 00007FFA81792060  (d3d11.dll+0x2060)
+    module PE Machine (in memory) = 0x8664 AMD64
+    bytes    48 8B C4 48 89 58 20 55 5D E9 72 4F 15 00 CC CC 48 8B C4 48 89 58 20 55 5D E9 12 50 15 00 CC CC
+    hop 1: fast-forward sequence (jmp at +9) -> 00007FFA818E6FE0  (d3d11.dll+0x156fe0)
+    bytes    7F 23 03 D5 F3 53 BC A9 F5 5B 01 A9 F9 6B 02 A9 FB 1B 00 F9 FD 7B BE A9 FD 03 00 91 FF 43 00 D1
+    as ARM64 words: d503237f a9bc53f3 a9015bf5 a9026bf9  (not decoded as x86; presumed ARM64EC)
+  dxgi!CreateDXGIFactory1 @ 00007FFA85002010  (dxgi.dll+0x2010)
+    module PE Machine (in memory) = 0x8664 AMD64
+    bytes    48 8B C4 48 89 58 20 55 5D E9 B2 5E 11 00 CC CC 48 8B C4 48 89 58 20 55 5D E9 A2 5F 11 00 CC CC
+    hop 1: fast-forward sequence (jmp at +9) -> 00007FFA85117ED0  (dxgi.dll+0x117ed0)
+    bytes    7F 23 03 D5 FD 7B BE A9 F3 53 01 A9 FD 03 00 91 40 9C FE 97 FF C3 00 D1 68 07 00 F0 0A 01 0B 91
+    as ARM64 words: d503237f a9be7bfd a90153f3 910003fd  (not decoded as x86; presumed ARM64EC)
+
+== d3d11!D3D11CreateDevice ==
+  rel32 from D3D11CreateDevice to the replacement: would NOT reach (distance 0x2ae42f325)
+  BASE     hr=0x00000001
+  NOFLUSH  hr=0x1234abcd  HOOKED (replacement ran)
+  FLUSH    hr=0x1234abcd  HOOKED (replacement ran)
+  RESTORE  hr=0x00000001  original back
+
+== dxgi!CreateDXGIFactory1 ==
+  rel32 from CreateDXGIFactory1 to the replacement: would NOT reach (distance 0x2b1c9f285)
+  BASE     hr=0x00000000
+  NOFLUSH  hr=0x1234abcd  HOOKED (replacement ran)
+  FLUSH    hr=0x1234abcd  HOOKED (replacement ran)
+  RESTORE  hr=0x00000000  original back
+--------------------------------------------------------------
+RESULT: EXPORT HOOKS WORK - x64 inline patches on d3d11/dxgi take effect and restore
+NOFLUSH is informational: real hookers flush, so only FLUSH decides the verdict.
+
+----- cpuidprobe32 (exit 0) -----
+leaf 0: max=0xd vendor=Virtual CPU
+leaf 1: eax=00000f4a (fam=15 model=4 step=10) ebx=00080000 ecx=02982203 edx=17808111
+ leaf1.EDX:
+  FPU                          bit  0 = 1
+  VME                          bit  1 = 0
+  DE  (debug ext)              bit  2 = 0
+  PSE (page size ext)          bit  3 = 0
+  TSC                          bit  4 = 1
+  CX8                          bit  8 = 1
+  CMOV                         bit 15 = 1
+  CLFSH                        bit 19 = 0
+  MMX                          bit 23 = 1
+  FXSR                         bit 24 = 1
+  SSE                          bit 25 = 1
+  SSE2                         bit 26 = 1
+  HTT                          bit 28 = 1
+ leaf1.ECX:
+  SSE3                         bit  0 = 1
+  SSSE3                        bit  9 = 1
+  SSE4.1                       bit 19 = 1
+  SSE4.2                       bit 20 = 1
+  XSAVE                        bit 26 = 0
+  OSXSAVE                      bit 27 = 0
+  AVX                          bit 28 = 0
+  HYPERVISOR                   bit 31 = 0
+leaf 7.0: ebx=00000000 ecx=00000000 edx=00000000
+  AVX2                         bit  5 = 0
+  HYBRID(edx)                  bit 15 = 0
+leaf 8000_0000: max=0x80000008
+leaf 8000_0001: ecx=00000101 edx=28100000
+  MMX                          bit 23 = 0
+  FXSR                         bit 24 = 0
+  FXSR_OPT                     bit 25 = 0
+  1GB pages                    bit 26 = 0
+  RDTSCP                       bit 27 = 1
+  LM                           bit 29 = 1
+  3DNowExt                     bit 30 = 0
+  3DNow                        bit 31 = 0
+brand: '                          Virtual CPU @ 2.99GHz'
+
+----- cpuidprobe64 (exit 0) -----
+leaf 0: max=0xd vendor=AuthenticAMD
+leaf 1: eax=00600f01 (fam=21 model=0 step=1) ebx=01080800 ecx=7ed83203 edx=17888911
+ leaf1.EDX:
+  FPU                          bit  0 = 1
+  VME                          bit  1 = 0
+  DE  (debug ext)              bit  2 = 0
+  PSE (page size ext)          bit  3 = 0
+  TSC                          bit  4 = 1
+  CX8                          bit  8 = 1
+  CMOV                         bit 15 = 1
+  CLFSH                        bit 19 = 1
+  MMX                          bit 23 = 1
+  FXSR                         bit 24 = 1
+  SSE                          bit 25 = 1
+  SSE2                         bit 26 = 1
+  HTT                          bit 28 = 1
+ leaf1.ECX:
+  SSE3                         bit  0 = 1
+  SSSE3                        bit  9 = 1
+  SSE4.1                       bit 19 = 1
+  SSE4.2                       bit 20 = 1
+  XSAVE                        bit 26 = 1
+  OSXSAVE                      bit 27 = 1
+  AVX                          bit 28 = 1
+  HYPERVISOR                   bit 31 = 0
+leaf 7.0: ebx=00002129 ecx=00000000 edx=00000000
+  AVX2                         bit  5 = 1
+  HYBRID(edx)                  bit 15 = 0
+leaf 8000_0000: max=0x80000008
+leaf 8000_0001: ecx=00000121 edx=28100800
+  MMX                          bit 23 = 0
+  FXSR                         bit 24 = 0
+  FXSR_OPT                     bit 25 = 0
+  1GB pages                    bit 26 = 0
+  RDTSCP                       bit 27 = 1
+  LM                           bit 29 = 1
+  3DNowExt                     bit 30 = 0
+  3DNow                        bit 31 = 0
+brand: '                          Virtual CPU @ 2.99GHz'
