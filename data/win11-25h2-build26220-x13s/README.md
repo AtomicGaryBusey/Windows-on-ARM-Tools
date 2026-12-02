@@ -94,8 +94,11 @@ to show file extensions (`HideFileExt=0`), which makes the sheet's title
 `surveyx86.exe Properties` instead of `surveyx86 Properties`. The patch accepted both titles; the
 same change is now in the script itself (v0.1.9).
 
+**The shipped fix is confirmed.** The unmodified v0.1.9 script, with extensions still shown, ran
+with exit 0 in 83 s and left 0 values. Its 35-line TSV is identical to the patched run's, and to
+the file in this folder.
+
 ## Not yet run here
 
 - `Test-PrismAppCache.ps1` (needs admin).
 - The x87 probes (they are built by DGXSparkGaming's kit, not by this repo).
-- The v0.1.9 survey unpatched (a rerun would confirm the fix as shipped).
