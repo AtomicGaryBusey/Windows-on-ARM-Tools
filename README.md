@@ -77,8 +77,50 @@ data: [`data/win11-26h1-build28000/`](data/win11-26h1-build28000/).
 | [`probes/prism-smc.c`](probes/prism-smc.c) | Self-modifying code: does fresh code run after a patch, in four situations? |
 | [`probes/prism-memorder.c`](probes/prism-memorder.c) | x86 store-ordering (TSO) litmus test with plain, SSE, x87 and string stores. |
 | [`probes/arm64x-export-hook.c`](probes/arm64x-export-hook.c) | Can an x64 program inline-hook `d3d11`/`dxgi` exports (as ReShade-style tools do)? Also dumps the ARM64X fast-forward sequence. |
+| [`probes/cpuidprobe.c`](probes/cpuidprobe.c) | The CPUID answers a program sees. The flag matrix's buildable positive control (32-bit build: *Show newer emulated CPU features* must turn AVX on). |
 | [`tests/Test-SetPrismFlags.ps1`](tests/Test-SetPrismFlags.ps1) | Regression suite for `Set-PrismFlags.ps1`: 28 cases, no admin. |
 | [`data/`](data/) | Measured results, per Windows build. |
+
+## Prerequisites
+
+**Everyone:**
+- **Windows 11 on Arm (ARM64).** Prism and its per-program settings exist only there. Measured on
+  build 28000; other builds may differ (see *Scope and honesty*).
+- **PowerShell 7** (`pwsh`, from the Microsoft Store or `winget install Microsoft.PowerShell`).
+  `Set-PrismFlags.ps1` also runs in the built-in Windows PowerShell 5.1. The other scripts call
+  `pwsh` themselves.
+- **Git** to clone the repo (`winget install Git.Git`). If you download a ZIP instead, Windows
+  marks the scripts as downloaded and the default execution policy blocks them: run
+  `Get-ChildItem -Recurse *.ps1 | Unblock-File` once, or start each one with
+  `pwsh -ExecutionPolicy Bypass -File ...`.
+
+**Per script:**
+
+| Script | Admin | Also needs |
+|---|---|---|
+| `Set-PrismFlags.ps1` | no (`-AllUsers` writes HKLM, which does) | nothing else |
+| `tests/Test-SetPrismFlags.ps1` | no | nothing: it copies Windows' own `SysWOW64\cmd.exe` |
+| `Measure-PrismFlagEffects.ps1` | no | probe exes (build them as below). Include `cpuidprobe32.exe`, the positive control you can build; without a control the run ends with *no verdict* (exit 4) |
+| `Survey-PrismDialog.ps1` | no | `pwsh -STA`; an **interactive, unlocked desktop** (it drives real windows for about 2 minutes, so don't click in them); an **English Windows display language**, because it finds the dialogs and the *Compatibility* page by their English names; one x86 and one x64 exe to copy |
+| `Test-PrismAppCache.ps1` | **yes** | read access to `C:\Windows\XtaCache`; a probe exe |
+
+**To build the probes:** a C compiler that targets x86/x64 Windows. Either
+[Zig](https://ziglang.org) on the Arm machine itself (`winget install --id zig.zig --architecture arm64`),
+or mingw-w64 on another machine (`gcc-mingw-w64` on Debian/Ubuntu). No Visual Studio is needed.
+
+**Notes for automated agents** (an AI coding agent driving these scripts, or a CI job):
+- Run each script as `pwsh -NoProfile -File <script> ...` and read its **exit code**. Each
+  script's header documents its codes; a non-zero exit is a result, not noise.
+- **HKCU is per user.** An elevated shell started with a *different* administrator account reads
+  and writes that account's HKCU, not yours. Set flags as the user who will run the program.
+- **Never edit the `Layers` key with `Set-ItemProperty`/`Remove-ItemProperty`:** their `-Name` is
+  a wildcard pattern, and exe paths can contain `[ ]`. Use `Set-PrismFlags.ps1`, which uses
+  literal registry access.
+- **Do not run the survey from a session without a visible desktop** (an SSH session, a scheduled
+  task, a service), and tell the person at the machine before it starts.
+- From Git Bash, pass Windows-style paths (`C:\...`) to these scripts.
+- A flag value in the registry is a request, not proof of an effect. Pair any change with a probe
+  whose answer should move.
 
 ## Quick start
 
@@ -91,9 +133,6 @@ data: [`data/win11-26h1-build28000/`](data/win11-26h1-build28000/).
 .\prism-flags\Set-PrismFlags.ps1 -Path C:\Games\Old\game.exe -Add ARM64ENABLESTRONGFLOAT
 .\prism-flags\Set-PrismFlags.ps1 -Path C:\Games\Old\game.exe -Clear
 ```
-
-Requires PowerShell 7 (`Set-PrismFlags.ps1` also runs in Windows PowerShell 5.1). The survey
-needs `pwsh -STA` and opens windows on screen for about two minutes.
 
 **Record the flags with every result.** A run is only attributable to a Prism mode if you can
 show the exe's `Layers` value at the time: `Set-PrismFlags.ps1 -Path <exe>` prints it.
@@ -110,6 +149,8 @@ x86_64-w64-mingw32-gcc-win32 -O1 -o prism-smc64.exe      probes/prism-smc.c
 i686-w64-mingw32-gcc-win32   -O2 -msse2 -o prism-memorder32.exe probes/prism-memorder.c
 x86_64-w64-mingw32-gcc-win32 -O2 -o prism-memorder64.exe probes/prism-memorder.c
 x86_64-w64-mingw32-gcc-win32 -O0 -o arm64x-hook64.exe    probes/arm64x-export-hook.c
+i686-w64-mingw32-gcc-win32   -O1 -o cpuidprobe32.exe     probes/cpuidprobe.c
+x86_64-w64-mingw32-gcc-win32 -O1 -o cpuidprobe64.exe     probes/cpuidprobe.c
 ```
 
 **Or on the Arm machine itself, with Zig** (`winget install zig.zig --architecture arm64`;
