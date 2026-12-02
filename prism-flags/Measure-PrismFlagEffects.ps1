@@ -20,14 +20,17 @@ METHOD
     run disagrees.
   - POSITIVE CONTROLS: ARM64ENABLESTRONGFLOAT must change x87prec.32 and ARM64SHOWAVX must
     change cpuidprobe32. If either does not, the run says so and exits 3: the instrument is
-    broken, and the other rows mean nothing.
+    broken, and the other rows mean nothing. A control whose probe was not passed is reported
+    as NOT RUN (it used to print FIRED). If neither ran, the run exits 4: with no control,
+    "no difference seen" cannot be told apart from a broken instrument.
   - Cleanup deletes every registry value it created (literal .NET RegistryKey access) and
     reports the count left (expect 0).
 
 USAGE
   pwsh -NoProfile -File prism-flags\Measure-PrismFlagEffects.ps1 -Probe <exe>[,<exe>...] [-OutDir dir]
   Writes <OutDir>\effects.tsv (flag, probe, baseline line, flagged line) and prints a summary.
-EXIT  0 = ran, controls fired   2 = bad arguments   3 = a positive control did not fire
+EXIT  0 = ran, every control that ran fired   2 = bad arguments
+      3 = a positive control did not fire      4 = no control probe was passed (no verdict)
 #>
 param(
   [Parameter(Mandatory = $true)] [string[]]$Probe,
@@ -131,11 +134,16 @@ foreach ($f in $flags) {
   $hits = @($summary.Keys | Where-Object { $_ -like "$f|*" } | ForEach-Object { "{0} ({1} line(s))" -f ($_ -split '\|')[1], $summary[$_] })
   '{0,-32} {1}' -f $f, $(if ($hits) { $hits -join ', ' } else { '- no difference seen by these probes' })
 }
-$c1 = $summary.Keys -contains 'ARM64ENABLESTRONGFLOAT|x87prec.32.exe' -or -not ($Probe | Where-Object { $_ -like '*x87prec.32.exe' })
-$c2 = $summary.Keys -contains 'ARM64SHOWAVX|cpuidprobe32.exe'      -or -not ($Probe | Where-Object { $_ -like '*cpuidprobe32.exe' })
+function Get-ControlState([string]$flag, [string]$exe) {
+  if (-not ($Probe | Where-Object { (Split-Path $_ -Leaf) -eq $exe })) { return 'NOT RUN' }
+  if ($summary.Keys -contains "$flag|$exe") { 'FIRED' } else { 'DID NOT FIRE' }
+}
+$c1 = Get-ControlState 'ARM64ENABLESTRONGFLOAT' 'x87prec.32.exe'
+$c2 = Get-ControlState 'ARM64SHOWAVX' 'cpuidprobe32.exe'
 ''
-"positive controls: STRONGFLOAT->x87prec $(if ($c1) {'FIRED'} else {'DID NOT FIRE'}); SHOWAVX->cpuidprobe32 $(if ($c2) {'FIRED'} else {'DID NOT FIRE'})"
+"positive controls: STRONGFLOAT->x87prec.32 $c1; SHOWAVX->cpuidprobe32 $c2"
 "registry values removed at cleanup: $(Remove-UnderDir $OutDir); left: $(Remove-UnderDir $OutDir)"
 "details: $(Join-Path $OutDir 'effects.tsv')"
-if (-not ($c1 -and $c2)) { exit 3 }
+if ($c1 -eq 'DID NOT FIRE' -or $c2 -eq 'DID NOT FIRE') { exit 3 }
+if ($c1 -eq 'NOT RUN' -and $c2 -eq 'NOT RUN') { 'NO VERDICT: no positive-control probe was passed, so "no difference" here proves nothing.'; exit 4 }
 exit 0
