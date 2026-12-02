@@ -57,8 +57,9 @@ out in the dialog for x64 programs and vice versa; the script warns if you set o
 - **At Default, a 64-bit program that rewrites the very next instruction and runs straight into
   it gets the old code.** The Intel SDM requires the new code; no x86 hardware was measured here.
   The 32-bit build of the same probe is correct, and *Strict self-modifying code support* (or
-  the Strict / Very strict presets) fixes it.
-- **No x86 store-ordering violation was observed even at "Fast"**, for plain, SSE, x87 and string
+  the Strict / Very strict presets) fixes it. The same probe under Wine+FEX and Wine+Box64 (on
+  an NVIDIA DGX Spark) runs the new code in every case, so among those three the gap is Prism's.
+- **No x86 store-ordering violation was observed under Prism, even at "Fast"**, for plain, SSE, x87 and string
   stores, in a message-passing litmus test.
 
 "None seen" means these probes did not see an effect, not that the option does nothing. Full
