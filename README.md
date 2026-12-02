@@ -78,7 +78,7 @@ data: [`data/win11-26h1-build28000/`](data/win11-26h1-build28000/).
 | [`probes/prism-memorder.c`](probes/prism-memorder.c) | x86 store-ordering (TSO) litmus test with plain, SSE, x87 and string stores. |
 | [`probes/arm64x-export-hook.c`](probes/arm64x-export-hook.c) | Can an x64 program inline-hook `d3d11`/`dxgi` exports (as ReShade-style tools do)? Also dumps the ARM64X fast-forward sequence. |
 | [`probes/cpuidprobe.c`](probes/cpuidprobe.c) | The CPUID answers a program sees. The flag matrix's buildable positive control (32-bit build: *Show newer emulated CPU features* must turn AVX on). |
-| [`tests/Test-SetPrismFlags.ps1`](tests/Test-SetPrismFlags.ps1) | Regression suite for `Set-PrismFlags.ps1`: 28 cases, no admin. |
+| [`tests/Test-SetPrismFlags.ps1`](tests/Test-SetPrismFlags.ps1) | Regression suite for `Set-PrismFlags.ps1`: 30 cases, no admin. |
 | [`data/`](data/) | Measured results, per Windows build. |
 
 ## Prerequisites
@@ -169,7 +169,7 @@ Each file's header says why it exists, what it measures, and how to read its out
 pwsh -NoProfile -File tests\Test-SetPrismFlags.ps1
 ```
 
-28 cases, no admin. Each one runs a real command and checks the registry value it leaves behind.
+30 cases, no admin. Each one runs a real command and checks the registry value it leaves behind.
 They use a copy of Windows' own `SysWOW64\cmd.exe` in `%TEMP%` and remove their values afterwards.
 
 ## Scope and honesty

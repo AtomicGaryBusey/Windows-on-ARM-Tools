@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Regression suite for prism-flags/Set-PrismFlags.ps1 (28 cases). No admin: it touches only HKCU
+  Regression suite for prism-flags/Set-PrismFlags.ps1 (30 cases). No admin: it touches only HKCU
   values for files in a throwaway folder under %TEMP%, and removes them afterwards.
 
 .DESCRIPTION
@@ -24,7 +24,11 @@ param([string]$X86Exe = (Join-Path $env:SystemRoot 'SysWOW64\cmd.exe'))
 
 $ErrorActionPreference = 'Continue'
 $tool = Join-Path $PSScriptRoot '..\prism-flags\Set-PrismFlags.ps1'
-$d = Join-Path $env:TEMP 'pf-test'
+# %TEMP% can be an 8.3 short path (e.g. C:\Users\ALEXHA~1\... when the user name has characters
+# 8.3 cannot hold). Set-PrismFlags writes the LONG path, as the Compatibility dialog does, so the
+# test must build its expected value names from the long form too. Found on a Snapdragon X13s,
+# where the short form made 17 cases fail and the cleanup leak 4 values.
+$d = Join-Path (Get-Item -LiteralPath $env:TEMP).FullName 'pf-test'
 $sub = 'Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
 # Literal registry access (Get-/Remove-ItemProperty -Name are wildcard patterns).
 function RegGet([string]$n) { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($sub); if (-not $k) { return $null }; try { $k.GetValue($n, $null) } finally { $k.Dispose() } }
@@ -84,6 +88,16 @@ Step 'comma list with one missing -> refuse'  2 '~ WIN7RTM ARM64HIDEAVX'        
 Step 'same file twice is written once'       0 '~ WIN7RTM ARM64SHOWAVX'            $b { pwsh -NoProfile -File $tool -Path "$b,$b" -Set ARM64SHOWAVX }
 $n = @(pwsh -NoProfile -File $tool -Path "$b,$b").Count
 Check 'duplicate path shown once' ($n -eq 1) "lines=$n"
+# --- an 8.3 short path is written under the LONG name (the name the dialog uses) ---
+$lf = "$d\Long Folder Name For 83"; New-Item -ItemType Directory $lf | Out-Null
+$long = "$lf\long-name-exe.exe"; Copy-Item $a $long
+$short = (New-Object -ComObject Scripting.FileSystemObject).GetFile($long).ShortPath
+if ($short -eq $long) {
+  "SKIP  8.3 short path -> long value name               (8.3 names are disabled on this volume)"
+} else {
+  Step '8.3 short path writes the long value name'  0 '~ ARM64SHOWAVX'          $long { pwsh -NoProfile -File $tool -Path $short -Add ARM64SHOWAVX }
+  Check '...and nothing under the short name' ($null -eq (RegGet $short)) "short='$short'"
+}
 # --- architecture warning (a.exe is the x86 test exe) ---
 $w = pwsh -NoProfile -File $tool -Path $a -Set ARM64HIDEAVX 2>&1 3>&1 | Out-String
 Check 'x64-only flag on x86 exe warns but writes' (($w -match 'x64-only') -and (RegGet $a) -eq '~ ARM64HIDEAVX') "reg='$(RegGet $a)'"
