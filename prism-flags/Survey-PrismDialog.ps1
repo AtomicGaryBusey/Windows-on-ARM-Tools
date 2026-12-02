@@ -121,7 +121,10 @@ function Abort([IntPtr]$props, [IntPtr]$dlg) {
 
 if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw 'run with pwsh -STA (the Properties sheet needs an STA thread)' }
 foreach ($f in $X86Exe, $X64Exe) { if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "no such file: $f" } }
-$d = $WorkDir; New-Item -ItemType Directory -Force $d | Out-Null
+New-Item -ItemType Directory -Force $WorkDir | Out-Null
+# Long form: %TEMP% can be an 8.3 short path, but Set-PrismFlags and the dialog write LONG value names.
+# With the short form every registry read-back here would come back empty.
+$d = (Get-Item -LiteralPath $WorkDir).FullName
 $copies = [ordered]@{
   'x86' = @{ Src = $X86Exe; Exe = (Join-Path $d 'surveyx86.exe') }
   'x64' = @{ Src = $X64Exe; Exe = (Join-Path $d 'surveyx64.exe') }

@@ -59,6 +59,8 @@ function Run([string]$exe) { $p = Start-Process -FilePath $exe -NoNewWindow -Pas
 
 $work = Join-Path $env:TEMP ("prism-appcache-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory $work | Out-Null
+# Long form: %TEMP% can be an 8.3 short path, but Set-PrismFlags and the dialog write LONG value names.
+$work = (Get-Item -LiteralPath $work).FullName
 $tag = [guid]::NewGuid().ToString('N').Substring(0, 10)
 $A = Join-Path $work "cacheA_$tag.exe"; $B = Join-Path $work "cacheB_$tag.exe"
 New-UniqueCopy $Probe $A; New-UniqueCopy $Probe $B

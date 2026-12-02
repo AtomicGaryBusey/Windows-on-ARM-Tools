@@ -60,12 +60,17 @@ function Remove-UnderDir([string]$dir) {
 #     ANY compat layer is set on the exe, presumably the shim engine opening handles first;
 #     that is not specific to one flag.
 #   - CPUID leaf-1 EBX top byte = initial APIC id, i.e. which core the probe happened to run on
+#   - prism-env threads.landed.distinct_cpus (varies; the stable threads.landed= line is kept)
 function Normalize([string]$line, [string]$dir) {
   $l = $line.Replace($dir, '<DIR>')
   $l = $l -replace '\b[0-9A-Fa-f]{12,16}\b', '<ADDR>'
   $l = $l -replace 'distance 0x[0-9a-fA-F]+', 'distance <D>'
   $l = $l -replace '\b(handle|mutex|event|sem|map)=[0-9a-fA-F]+', '$1=<H>'
   $l = $l -replace '(leaf 1:.*\bebx=)[0-9a-fA-F]{2}', '$1..'
+  # prism-env's distinct-CPU count is documented as varying run to run (it also prints a stable
+  # 'threads.landed=several|ONE cpu' line for exactly this). On an 8-core X13s three baselines
+  # happened to agree on 5, and scheduler noise was reported as five flags' effects.
+  $l = $l -replace '(threads\.landed\.distinct_cpus=)\d+', '$1<N>'
   return $l
 }
 
@@ -91,6 +96,9 @@ function Invoke-Probe([string]$exe) {
 }
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
+# Long form: %TEMP% can be an 8.3 short path, but Set-PrismFlags and the dialog write LONG value names.
+# Matching cleanup against the short form leaked 135 values on a Snapdragon X13s while reporting "left: 0".
+$OutDir = (Get-Item -LiteralPath $OutDir).FullName
 "stale registry values removed: $(Remove-UnderDir $OutDir)"
 # Each baseline run gets its OWN folder, so anything that follows the copy's path or load
 # address differs between baselines and is masked as noise rather than credited to a flag.
