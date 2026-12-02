@@ -4,7 +4,7 @@ settings" dialog writes, by driving the real dialog and reading the registry bac
 
 WHY THIS EXISTS
   Microsoft documents what each Prism emulation setting does, but not the registry name it
-  is stored under. tools/win/Set-PrismFlags.ps1 writes those names directly, so a wrong
+  is stored under. prism-flags/Set-PrismFlags.ps1 writes those names directly, so a wrong
   name<->option mapping would silently A/B the wrong setting. On 2026-12-01 two names could not
   be told apart from their spelling alone (INTERNALSELFMODRESTRICTED / FASTSELFMODDISABLED).
   This answers the question from the dialog itself, in about two minutes, with no human clicks.
@@ -25,13 +25,13 @@ WHAT IT DOES (and does NOT do)
   - Leaves nothing behind: it ends by counting the values still under the work folder (expect 0).
 
 USAGE
-  pwsh -NoProfile -STA -File tools\win\Survey-PrismDialog.ps1 -X86Exe <any 32-bit PE> -X64Exe <any 64-bit PE> > survey.tsv
+  pwsh -NoProfile -STA -File prism-flags\Survey-PrismDialog.ps1 -X86Exe <any 32-bit PE> -X64Exe <any 64-bit PE> > survey.tsv
   Output: TSV  arch, option, registry-after-dialog-OK, registry-after-Properties-OK
   (stderr: the dialog's checkbox ids/labels and combo items, for the record).
 
 MEASURED 2026-12-01, Windows 11 26H1 build 28000.3620: all 15 ARM64* names map one-to-one to
   dialog options. The dialog's own OK writes nothing; only the Properties OK applies.
-  evidence/2026-12-01-rtx-spark-day1/prism-dialog-survey.tsv
+  data/win11-26h1-build28000/prism-dialog-survey.tsv
 #>
 param(
   [Parameter(Mandatory = $true)] [string]$X86Exe,

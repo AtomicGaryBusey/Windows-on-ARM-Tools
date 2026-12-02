@@ -9,7 +9,7 @@
  *   ARM64BARRIERSX87_SIMD_ATOMIC / ARM64BARRIERSSTRINGSTORES / ARM64SINGLECORESPECIFIC), plus
  *   the Safe/Strict/Very strict presets. A game that publishes data from one thread to another
  *   breaks quietly if ordering is lost. That is exactly the class of intermittent, unreproducible
- *   crash this project keeps meeting. tools/win/Measure-PrismFlagEffects.ps1 found that none of
+ *   crash that game-compatibility work keeps meeting. prism-flags/Measure-PrismFlagEffects.ps1 found that none of
  *   those flags changes any existing probe's answer, because no existing probe asks an ordering
  *   question. This one does.
  *
@@ -28,7 +28,7 @@
  * OUTPUT, one line per kind:  MP <kind> iters=<n> violations=<v>  plus the CPU masks.
  *   v == 0 is what x86 requires. v > 0 is a measured ordering loss, not proof of a bug: the Fast
  *   mode is documented as trading strictness for speed. Compare across Prism flags with
- *   tools/win/Measure-PrismFlagEffects.ps1; the counts vary run to run, so compare zero against
+ *   prism-flags/Measure-PrismFlagEffects.ps1; the counts vary run to run, so compare zero against
  *   non-zero, not one count against another.
  *
  * BUILD (no .data-sensitive code here; ordinary C):

@@ -7,7 +7,7 @@
  *   options for exactly this: "Strict self-modifying code support"
  *   (ARM64INTERNALSELFMODRESTRICTED) and "Disable RWX page performance optimization"
  *   (ARM64FASTSELFMODDISABLED). Old games, DRM unpackers, JIT scripting engines and copy
- *   protection all write code. tools/win/arm64x-export-hook.c already showed that a patch
+ *   protection all write code. probes/arm64x-export-hook.c already showed that a patch
  *   wrapped in VirtualProtect is seen even without FlushInstructionCache. That is the EASY case,
  *   and it is why no existing probe moved under either flag. These are the harder ones.
  *
@@ -24,7 +24,7 @@
  *                  (stores to the prefetch window are snooped, SDM vol.3 sec.8.1.3). A
  *                  translator that translated the whole block first runs the old one. Run cold
  *                  (first execution) and hot (after 1000 warm-up calls that restore OLD first).
- *   x86 hardware answers NEW for every case.
+ *   The Intel SDM requires NEW for every case. No x86 hardware was measured for this probe.
  *
  * OUTPUT, one line per case:  SMC <case> got=0x... NEW|OLD   then a RESULT line.
  * BUILD:  i686-w64-mingw32-gcc-win32   -O1 -o prism-smc32.exe prism-smc.c
@@ -79,7 +79,7 @@ static void put32(unsigned char *p, uint32_t v) { *(volatile uint32_t *)p = v; }
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    printf("self-modifying code probe (%d-bit process); x86 hardware answers NEW everywhere\n", (int)(8 * sizeof(void *)));
+    printf("self-modifying code probe (%d-bit process); the Intel SDM requires NEW everywhere\n", (int)(8 * sizeof(void *)));
     volatile uint32_t sink = 0;
 
     /* A + B: RWX page, cross-function patch */

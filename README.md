@@ -1,0 +1,134 @@
+# Windows-on-ARM-Tools
+
+Tools and probes for **Windows on Arm**: script and verify the per-program x86 emulation
+settings of Microsoft's **Prism** emulator, and measure what each one actually changes.
+
+> **Unofficial and not affiliated with Microsoft.** Microsoft, Windows and Prism are trademarks
+> of Microsoft Corporation, used here only to name the software these tools work with. Nothing
+> here is endorsed by Microsoft. NVIDIA and RTX Spark are trademarks of NVIDIA Corporation, named
+> only to identify the machine the measurements were taken on.
+
+## Why this exists
+
+On Windows on Arm, x86 and x64 programs run under emulation, and every program can be given its
+own emulation settings: Properties → Compatibility → *Windows on Arm* → *Change emulation
+settings*. Microsoft [documents what each option does](https://learn.microsoft.com/windows/arm/apps-on-arm-program-compat-troubleshooter),
+but not how it is stored, so the options can only be set by clicking through a dialog, one
+program at a time, with no record of which mode a run used. That makes A/B testing slow, and
+results you can't attribute to a mode.
+
+This repo provides:
+- **the registry name of every option.** All 15, each proven by driving the real dialog and
+  reading back what it writes.
+- **a script that sets, reads back and clears them.**
+- **probes that measure what each option changes**, so "this setting does X" is a measurement
+  rather than folklore.
+
+## The settings, measured
+
+Per program, under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`
+(`HKLM` for all users). The value name is the exe's full path and the data is `~ FLAG FLAG …`.
+The flag names come from `C:\Windows\System32\acppage.dll`, the Compatibility page itself.
+
+| Flag | Dialog option | For | Measured effect when set by script |
+|---|---|---|---|
+| `ARM64FORCEX86ONLY` | Hide x64 emulation capability | x86 | CPUID drops long mode / SYSCALL / LAHF64; `GetNativeSystemInfo` reports x86 |
+| `ARM64SHOWAVX` | Show newer emulated CPU features | x86 | CPUID reports XSAVE, OSXSAVE, AVX, AVX2 (hidden from 32-bit by default) |
+| `ARM64HIDEAVX` | Hide newer emulated CPU features | x64 | CPUID hides AVX, AVX2, FMA, F16C, XSAVE/OSXSAVE, MOVBE, RDRAND, BMI1/2, LZCNT |
+| `ARM64JITCACHEDISABLED` | Disable application cache | both | not yet measured (`Test-PrismAppCache.ps1`, needs admin) |
+| `ARM64CHPEDISABLED` | Disable hybrid execution mode | x86 | `ntdll`, `kernel32` and `kernelbase` load as plain x86 instead of hybrid (CHPE) |
+| `ARM64MISCLIGHTWEIGHTFIXES` | Additional lightweight emulation protections | both | none seen; it concerns binaries carrying MSVC volatile metadata |
+| `ARM64INTERNALSELFMODRESTRICTED` | Strict self-modifying code support | both | **fixes stale self-modifying code** in 64-bit processes (see below) |
+| `ARM64FASTSELFMODDISABLED` | Disable RWX page performance optimization | both | none seen |
+| `ARM64ENABLESTRONGFLOAT` | Disable floating point optimization | both | x87 becomes 80-bit; precision and status flags match the Intel SDM |
+| `ARM64SAFEEMULATION` | Emulation settings group: Safe emulation | both | same as hybrid execution off, on these probes |
+| `ARM64STRICTEXECUTION` | Emulation settings group: Strict execution | both | hybrid execution off **and** strict self-modifying code |
+| `ARM64VERYSTRICTEXECUTION` | Emulation settings group: Very strict execution | both | same as Strict, on these probes |
+| `ARM64BARRIERSX87_SIMD_ATOMIC` | Multi-core settings: Strict multi-core operation | both | none seen (no ordering violations to fix even at Fast) |
+| `ARM64BARRIERSSTRINGSTORES` | Multi-core settings: Very strict multi-core operation | both | none seen (same) |
+| `ARM64SINGLECORESPECIFIC` | Multi-core settings: Force single-core operation | both | all threads run on one CPU; the APIs still report every CPU |
+
+The defaults ("Default" group, "Fast" multi-core) write nothing. The x86-only options are greyed
+out in the dialog for x64 programs and vice versa; the script warns if you set one anyway.
+
+**Practical findings:**
+- **None of the presets turns on 80-bit x87**, not even *Very strict*. For old x87-heavy
+  software, set *Disable floating point optimization* on its own.
+- **At Default, a 64-bit program that rewrites the very next instruction and runs straight into
+  it gets the old code.** The Intel SDM requires the new code; no x86 hardware was measured here.
+  The 32-bit build of the same probe is correct, and *Strict self-modifying code support* (or
+  the Strict / Very strict presets) fixes it.
+- **No x86 store-ordering violation was observed even at "Fast"**, for plain, SSE, x87 and string
+  stores, in a message-passing litmus test.
+
+"None seen" means these probes did not see an effect, not that the option does nothing. Full
+data: [`data/win11-26h1-build28000/`](data/win11-26h1-build28000/).
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| [`prism-flags/Set-PrismFlags.ps1`](prism-flags/Set-PrismFlags.ps1) | Set, show and clear a program's Prism flags. Reads every change back, keeps unrelated compatibility layers, refuses unknown names. No admin needed (`-AllUsers` for HKLM). |
+| [`prism-flags/Survey-PrismDialog.ps1`](prism-flags/Survey-PrismDialog.ps1) | Proves which flag each dialog option writes, by driving the real dialog on throwaway copies. **Re-run after every Windows update.** |
+| [`prism-flags/Measure-PrismFlagEffects.ps1`](prism-flags/Measure-PrismFlagEffects.ps1) | Runs any set of probes against every flag and reports only the answers that move. Noise-masked, with positive controls that must fire. |
+| [`prism-flags/Test-PrismAppCache.ps1`](prism-flags/Test-PrismAppCache.ps1) | Elevated check of *Disable application cache* via `C:\Windows\XtaCache`. |
+| [`probes/prism-env.c`](probes/prism-env.c) | What a process sees: CPU counts vs where threads land, `IsWow64Process2` / `GetMachineTypeAttributes`, hybrid (CHPE) system DLLs. |
+| [`probes/prism-smc.c`](probes/prism-smc.c) | Self-modifying code: does fresh code run after a patch, in four situations? |
+| [`probes/prism-memorder.c`](probes/prism-memorder.c) | x86 store-ordering (TSO) litmus test with plain, SSE, x87 and string stores. |
+| [`probes/arm64x-export-hook.c`](probes/arm64x-export-hook.c) | Can an x64 program inline-hook `d3d11`/`dxgi` exports (as ReShade-style tools do)? Also dumps the ARM64X fast-forward sequence. |
+| [`data/`](data/) | Measured results, per Windows build. |
+
+## Quick start
+
+```powershell
+# What does each flag do, and how is that known?
+.\prism-flags\Set-PrismFlags.ps1 -List
+
+# Show, set, clear (paths may be comma lists or wildcards)
+.\prism-flags\Set-PrismFlags.ps1 -Path C:\Games\Old\game.exe
+.\prism-flags\Set-PrismFlags.ps1 -Path C:\Games\Old\game.exe -Add ARM64ENABLESTRONGFLOAT
+.\prism-flags\Set-PrismFlags.ps1 -Path C:\Games\Old\game.exe -Clear
+```
+
+Requires PowerShell 7 (`Set-PrismFlags.ps1` also runs in Windows PowerShell 5.1). The survey
+needs `pwsh -STA` and opens windows on screen for about two minutes.
+
+**Record the flags with every result.** A run is only attributable to a Prism mode if you can
+show the exe's `Layers` value at the time: `Set-PrismFlags.ps1 -Path <exe>` prints it.
+
+## Building the probes
+
+Cross-compiled with mingw-w64; no toolchain is needed on the Arm machine itself.
+
+```sh
+i686-w64-mingw32-gcc-win32   -O1 -o prism-env32.exe      probes/prism-env.c -lpsapi
+x86_64-w64-mingw32-gcc-win32 -O1 -o prism-env64.exe      probes/prism-env.c -lpsapi
+i686-w64-mingw32-gcc-win32   -O1 -o prism-smc32.exe      probes/prism-smc.c
+x86_64-w64-mingw32-gcc-win32 -O1 -o prism-smc64.exe      probes/prism-smc.c
+i686-w64-mingw32-gcc-win32   -O2 -msse2 -o prism-memorder32.exe probes/prism-memorder.c
+x86_64-w64-mingw32-gcc-win32 -O2 -o prism-memorder64.exe probes/prism-memorder.c
+x86_64-w64-mingw32-gcc-win32 -O0 -o arm64x-hook64.exe    probes/arm64x-export-hook.c
+```
+
+Each file's header says why it exists, what it measures, and how to read its output.
+
+## Scope and honesty
+
+- **Measured on one machine:** an NVIDIA RTX Spark (Microsoft Surface Laptop Ultra), Windows 11
+  Pro 26H1, build 28000.3620, on 2026-12-01. Other Windows builds may add, rename or change
+  flags. Re-run `Survey-PrismDialog.ps1` and `Measure-PrismFlagEffects.ps1` before relying on
+  the table.
+- **Not yet tested on other Windows on Arm hardware** (e.g. Snapdragon). The flag names come
+  from Windows itself, so they should be the same; the measured effects should be re-checked.
+- Results are probe results, not game results.
+
+## Origin
+
+These tools began in [DGXSparkGaming](https://github.com/AtomicGaryBusey/DGXSparkGaming), a
+compatibility log for gaming on NVIDIA's Spark platforms, and were moved here with their git
+history because they are useful to anyone on Windows on Arm. That project uses this one as a
+dependency.
+
+## License
+
+[MIT](LICENSE).

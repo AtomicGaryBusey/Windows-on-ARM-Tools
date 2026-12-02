@@ -3,7 +3,7 @@ Set-PrismFlags.ps1 — read, set and clear Prism's per-executable emulation sett
 script, instead of Properties -> Compatibility -> Windows on Arm -> Change emulation settings.
 
 WHY THIS EXISTS
-  On RTX Spark the x86 translator is Microsoft's Prism, and its per-exe settings are this
+  On Windows on Arm the x86 translator is Microsoft's Prism, and its per-exe settings are this
   platform's equivalent of running FEX and Box64 side by side: a second implementation to A/B
   against. On 2026-12-01 every A/B needed AGB to click through a dialog for each copy of each
   probe, and the only proof of which mode a run used was a registry read done afterwards. That
@@ -21,7 +21,7 @@ WHERE THE FLAG NAMES COME FROM, AND HOW EACH MEANING IS KNOWN
   Microsoft documents what each setting does but not its registry name.
   - Names: the 15 ARM64* strings in C:\Windows\System32\acppage.dll, the Compatibility page
     (UTF-16 string scan, 2026-12-01). That is the complete set on build 28000.
-  - Meanings, ALL 15 CONFIRMED: tools/win/Survey-PrismDialog.ps1 drove the real dialog on
+  - Meanings, ALL 15 CONFIRMED: prism-flags/Survey-PrismDialog.ps1 drove the real dialog on
     throwaway x86 and x64 copies, set exactly one option per round, applied it, and read the
     registry back. Each option writes exactly one name, and each name is written by exactly
     one option. The two names an earlier version marked ambiguous are
@@ -31,8 +31,8 @@ WHERE THE FLAG NAMES COME FROM, AND HOW EACH MEANING IS KNOWN
     warns if you write one anyway.
   - Effect: 10 of the 15 are also proven to change Prism's behaviour when written by THIS
     script, with no dialog involved, on the next launch with no cache flush. The measurements
-    are tools/win/Measure-PrismFlagEffects.ps1 runs, summarised per flag in
-    evidence/2026-12-01-rtx-spark-day1/flag-matrix/README.md; -List shows the probe for each.
+    are prism-flags/Measure-PrismFlagEffects.ps1 runs, summarised per flag in
+    data/win11-26h1-build28000/flag-effects.md; -List shows the probe for each.
     The other 5 (JITCACHEDISABLED, MISCLIGHTWEIGHTFIXES, FASTSELFMODDISABLED and both BARRIERS
     levels) are proven to be what the dialog writes, but no probe here has yet seen them change
     anything. "Not seen" is not "does nothing".
@@ -99,11 +99,11 @@ $ErrorActionPreference = 'Stop'
 # name -> @(exact dialog label, applies-to, status)
 #   applies-to: x86 / x64 / both, from whether the dialog enables the option for that exe type.
 #   status:     dialog = the real dialog writes exactly this name for exactly this option
-#                        (tools/win/Survey-PrismDialog.ps1, build 28000.3620, 2026-12-01;
-#                        evidence/2026-12-01-rtx-spark-day1/prism-dialog-survey.tsv)
+#                        (prism-flags/Survey-PrismDialog.ps1, build 28000.3620, 2026-12-01;
+#                        data/win11-26h1-build28000/prism-dialog-survey.tsv)
 #               EFFECT = dialog-confirmed AND, set by this script, moves a probe's answer the
-#                        way Microsoft documents (evidence/2026-12-01-rtx-spark-day1/kit2/)
-#   Effects: evidence/2026-12-01-rtx-spark-day1/flag-matrix/README.md (Measure-PrismFlagEffects.ps1).
+#                        way Microsoft documents (https://github.com/AtomicGaryBusey/DGXSparkGaming/blob/main/evidence/2026-12-01-rtx-spark-day1/kit2/)
+#   Effects: data/win11-26h1-build28000/flag-effects.md (Measure-PrismFlagEffects.ps1).
 $Known = [ordered]@{
   'ARM64FORCEX86ONLY'              = @('Hide x64 emulation capability', 'x86', 'EFFECT: CPUID LM, NativeSysInfo')
   'ARM64SHOWAVX'                   = @('Show newer emulated CPU features', 'x86', 'EFFECT: cpuidprobe32')

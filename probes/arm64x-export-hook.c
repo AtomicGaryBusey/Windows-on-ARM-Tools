@@ -2,7 +2,7 @@
  * own graphics DLLs (d3d11, dxgi) under Prism, the way ReShade and OptiScaler do?
  *
  * WHY THIS EXISTS
- *   tools/fex-tests/hook-inline-patch.c ("hook64" in the RTX Spark kit) passed under
+ *   DGXSparkGaming's tools/fex-tests/hook-inline-patch.c ("hook64") passed under
  *   Prism on 2026-12-01, and that result does NOT answer this question. It patches
  *   a function inside its OWN exe, which is ordinary x64 code. On Windows on Arm the
  *   system DLLs an x64 game loads are ARM64X images: their exports are reached
@@ -41,7 +41,7 @@
  *   calls pass no output pointers that a successful call would fill, apart from one
  *   IDXGIFactory1 that is Released straight away.
  *
- * BUILD (x86-64 mingw, as tools/build-rtx-spark-kit.sh does):
+ * BUILD (x86-64 mingw):
  *   x86_64-w64-mingw32-gcc-win32 -O0 -o arm64x-hook64.exe arm64x-export-hook.c
  * EXIT 0 = FLUSH step hooked both exports and RESTORE recovered;
  *      1 = a hook did not take or did not restore; 2 = could not set up.

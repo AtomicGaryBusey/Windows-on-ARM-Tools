@@ -2,7 +2,7 @@
 Measure-PrismFlagEffects.ps1 — for every Prism per-exe flag, which probe answers does it change?
 
 WHY THIS EXISTS
-  tools/win/Survey-PrismDialog.ps1 proves which registry name each emulation-dialog option
+  prism-flags/Survey-PrismDialog.ps1 proves which registry name each emulation-dialog option
   writes. It cannot say what Prism then DOES differently. On 2026-12-01 that was known for
   only 2 of 15 flags, each found by hand-running one probe. This runs every probe against
   every flag in one go and reports only the answers that move, so "this flag changes X" is
@@ -25,7 +25,7 @@ METHOD
     reports the count left (expect 0).
 
 USAGE
-  pwsh -NoProfile -File tools\win\Measure-PrismFlagEffects.ps1 -Probe <exe>[,<exe>...] [-OutDir dir]
+  pwsh -NoProfile -File prism-flags\Measure-PrismFlagEffects.ps1 -Probe <exe>[,<exe>...] [-OutDir dir]
   Writes <OutDir>\effects.tsv (flag, probe, baseline line, flagged line) and prints a summary.
 EXIT  0 = ran, controls fired   2 = bad arguments   3 = a positive control did not fire
 #>

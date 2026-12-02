@@ -15,7 +15,7 @@
  *   Several old installers and launchers pick a code path from exactly these answers.
  *
  * OUTPUT: key=value lines, stable from run to run (no addresses), suitable for
- *   tools/win/Measure-PrismFlagEffects.ps1.
+ *   prism-flags/Measure-PrismFlagEffects.ps1.
  * BUILD:  i686-w64-mingw32-gcc-win32   -O1 -o prism-env32.exe prism-env.c -lpsapi
  *         x86_64-w64-mingw32-gcc-win32 -O1 -o prism-env64.exe prism-env.c -lpsapi
  */

@@ -6,7 +6,7 @@ WHY THIS EXISTS
   Prism caches translated code per module in C:\Windows\XtaCache (written by the XtaCache
   service), so the next launch skips translation. "Disable application cache" is documented to
   make the emulator recompile everything every run. That changes no instruction's answer, so
-  tools/win/Measure-PrismFlagEffects.ps1 cannot see it. What it should change is whether cache
+  prism-flags/Measure-PrismFlagEffects.ps1 cannot see it. What it should change is whether cache
   files appear. XtaCache is readable only by administrators, which is why this is a separate
   script.
 
@@ -23,7 +23,7 @@ METHOD
   - Reads XtaCache only. Writes only the two copies, their HKCU flag values (removed at the
     end) and a report file.
 
-USAGE (elevated):  pwsh -NoProfile -ExecutionPolicy Bypass -File tools\win\Test-PrismAppCache.ps1 -Probe <x86 exe> [-Report out.txt]
+USAGE (elevated):  pwsh -NoProfile -ExecutionPolicy Bypass -File prism-flags\Test-PrismAppCache.ps1 -Probe <x86 exe> [-Report out.txt]
 #>
 param(
   [Parameter(Mandatory = $true)] [string]$Probe,
