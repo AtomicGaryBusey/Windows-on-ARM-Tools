@@ -95,9 +95,14 @@ function Combo-Select([IntPtr]$dlg, [IntPtr]$cb, [int]$i) {
 # Open Properties (Compatibility page) + the emulation dialog for $exe. Returns @($props, $dlg).
 function Open-Dialog([string]$exe) {
   $leaf = [IO.Path]::GetFileNameWithoutExtension($exe)
+  $name = [IO.Path]::GetFileName($exe)
   [void][W]::SHObjectProperties([IntPtr]::Zero, 2, $exe, 'Compatibility')
-  $props = Find-Top { param($h) [W]::Text($h) -eq "$leaf Properties" }
-  if ($props -eq [IntPtr]::Zero) { throw "Properties for $leaf did not appear" }
+  # The sheet's title follows Explorer's "File name extensions" setting (HideFileExt): it is
+  # "surveyx86 Properties" when extensions are hidden (the Windows default) and
+  # "surveyx86.exe Properties" when they are shown. Matching only the first made the survey fail
+  # outright on a machine that shows extensions (ThinkPad X13s, 2026-12-01).
+  $props = Find-Top { param($h) $t = [W]::Text($h); $t -eq "$leaf Properties" -or $t -eq "$name Properties" }
+  if ($props -eq [IntPtr]::Zero) { throw "Properties for $name did not appear (looked for '$leaf Properties' and '$name Properties')" }
   Start-Sleep -Milliseconds 400
   Click (Ctl $props 5017)
   $dlg = Find-Top { param($h) [W]::GetWindow($h, $GW_OWNER) -eq $props -and [W]::Text($h) -like 'Arm emulation settings*' }

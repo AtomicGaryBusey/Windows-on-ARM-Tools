@@ -32,8 +32,12 @@ maintainers as text (these files are transcriptions of its output, not file copi
 - `-List` and the `ARM64*` strings in this machine's `acppage.dll` (UTF-16; 0 ASCII hits) are the
   **same 15 names**: none extra, none missing.
 
-Files: [`effects.tsv`](effects.tsv) (every stable line a flag changed, 44 rows) and
-[`probe-defaults.txt`](probe-defaults.txt) (each probe once at Default).
+Files: [`effects.tsv`](effects.tsv) (every stable line a flag changed, 44 rows),
+[`probe-defaults.txt`](probe-defaults.txt) (each probe once at Default) and
+[`prism-dialog-survey.tsv`](prism-dialog-survey.tsv). The X13s session checked the first two
+against its raw files: `effects.tsv` is byte-identical. In `probe-defaults.txt` trailing spaces
+had been lost in transcription and are restored, including the one in the 12-byte vendor
+string `"Virtual CPU "`.
 
 ## What matched the RTX Spark
 
@@ -75,8 +79,23 @@ emulator policy, but separating the two would need either machine on the other's
 Smaller differences, all expected from the hardware: 8 CPUs instead of 20, and threads landed on
 5 of 8 CPUs at Default.
 
+## The dialog survey
+
+[`prism-dialog-survey.tsv`](prism-dialog-survey.tsv) is **identical to the RTX Spark's**: all 15
+options write the same 15 names, on both architectures. A value appears only at the Properties
+sheet's OK (never at the emulation dialog's own OK). The two "(x86 apps only)" boxes are disabled
+for an x64 program, and "Fast", "nothing changed" and "advanced on" alone write nothing. Run on
+v0.1.7: 84 s, exit 0, 0 values left. The x86 exe was a copy of `SysWOW64\cmd.exe`, and the x64
+exe was the Zig-built `prism-env64.exe`.
+
+**It ran with a one-line local patch,** and the run is labelled as such. The stock v0.1.7 script
+failed outright here ("Properties for surveyx86 did not appear"). This machine has Explorer set
+to show file extensions (`HideFileExt=0`), which makes the sheet's title
+`surveyx86.exe Properties` instead of `surveyx86 Properties`. The patch accepted both titles; the
+same change is now in the script itself (v0.1.9).
+
 ## Not yet run here
 
-- `Survey-PrismDialog.ps1` (needs about 2 minutes of on-screen dialogs).
 - `Test-PrismAppCache.ps1` (needs admin).
 - The x87 probes (they are built by DGXSparkGaming's kit, not by this repo).
+- The v0.1.9 survey unpatched (a rerun would confirm the fix as shipped).

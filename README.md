@@ -108,7 +108,7 @@ data, per machine:
 | `Set-PrismFlags.ps1` | no (`-AllUsers` writes HKLM, which does) | nothing else |
 | `tests/Test-SetPrismFlags.ps1` | no | nothing: it copies Windows' own `SysWOW64\cmd.exe` |
 | `Measure-PrismFlagEffects.ps1` | no | probe exes (build them as below). Include `cpuidprobe32.exe`, the positive control you can build; without a control the run ends with *no verdict* (exit 4) |
-| `Survey-PrismDialog.ps1` | no | `pwsh -STA`; an **interactive, unlocked desktop** (it drives real windows for about 2 minutes, so don't click in them); an **English Windows display language**, because it finds the dialogs and the *Compatibility* page by their English names; one x86 and one x64 exe to copy |
+| `Survey-PrismDialog.ps1` | no | `pwsh -STA`; an **interactive, unlocked desktop** (it drives real windows for about 2 minutes, so don't click in them); an **English Windows display language**, because it finds the dialogs and the *Compatibility* page by their English names (Explorer's *File name extensions* setting may be either way; both window titles are handled since v0.1.9); one x86 and one x64 exe to copy |
 | `Test-PrismAppCache.ps1` | **yes** | read access to `C:\Windows\XtaCache`; a probe exe |
 
 **To build the probes:** a C compiler that targets x86/x64 Windows. Either
@@ -187,8 +187,8 @@ They use a copy of Windows' own `SysWOW64\cmd.exe` in `%TEMP%` and remove their 
   - a Lenovo ThinkPad X13s (Snapdragon 8cx Gen 3), Windows 11 Pro 25H2, build 26220.9836, Prism
     10.0.26100.9756.
 
-  The same 15 flag names on both. Every flag effect measured on both matches, and the dialog
-  survey has run only on the RTX Spark so far. Other Windows builds may add, rename or change
+  The same 15 flag names on both, and the dialog survey maps them identically on both. Every
+  flag effect measured on both matches. Other Windows builds may add, rename or change
   flags, so re-run `Survey-PrismDialog.ps1` and `Measure-PrismFlagEffects.ps1` before relying on
   the table.
 - **Two machines that differ in both hardware and Windows build** cannot separate the two
