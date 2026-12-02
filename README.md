@@ -77,6 +77,7 @@ data: [`data/win11-26h1-build28000/`](data/win11-26h1-build28000/).
 | [`probes/prism-smc.c`](probes/prism-smc.c) | Self-modifying code: does fresh code run after a patch, in four situations? |
 | [`probes/prism-memorder.c`](probes/prism-memorder.c) | x86 store-ordering (TSO) litmus test with plain, SSE, x87 and string stores. |
 | [`probes/arm64x-export-hook.c`](probes/arm64x-export-hook.c) | Can an x64 program inline-hook `d3d11`/`dxgi` exports (as ReShade-style tools do)? Also dumps the ARM64X fast-forward sequence. |
+| [`tests/Test-SetPrismFlags.ps1`](tests/Test-SetPrismFlags.ps1) | Regression suite for `Set-PrismFlags.ps1`: 28 cases, no admin. |
 | [`data/`](data/) | Measured results, per Windows build. |
 
 ## Quick start
@@ -111,7 +112,24 @@ x86_64-w64-mingw32-gcc-win32 -O2 -o prism-memorder64.exe probes/prism-memorder.c
 x86_64-w64-mingw32-gcc-win32 -O0 -o arm64x-hook64.exe    probes/arm64x-export-hook.c
 ```
 
+**Or on the Arm machine itself, with Zig** (`winget install zig.zig --architecture arm64`;
+`zig cc` is clang with mingw headers bundled). Use `-target x86-windows-gnu` for 32-bit and
+`-target x86_64-windows-gnu` for 64-bit, with the same flags as above, e.g.
+`zig cc -target x86_64-windows-gnu -O1 -o prism-smc64.exe probes/prism-smc.c`. On the RTX Spark,
+Zig builds gave the same answers as the mingw builds for every probe. A `-O0` Zig build turns on
+undefined-behaviour checks, which is how a misaligned read in `arm64x-export-hook.c` was found
+and fixed.
+
 Each file's header says why it exists, what it measures, and how to read its output.
+
+## Testing the flag script
+
+```powershell
+pwsh -NoProfile -File tests\Test-SetPrismFlags.ps1
+```
+
+28 cases, no admin. Each one runs a real command and checks the registry value it leaves behind.
+They use a copy of Windows' own `SysWOW64\cmd.exe` in `%TEMP%` and remove their values afterwards.
 
 ## Scope and honesty
 

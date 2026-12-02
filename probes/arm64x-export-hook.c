@@ -51,6 +51,12 @@
 #include <stdint.h>
 #include <string.h>
 
+/* Instruction operands sit at arbitrary byte offsets, so read them with memcpy. A pointer cast
+ * there is undefined behaviour when misaligned; it only happens to work on x86, and a zig/clang
+ * -O0 build (UBSan on by default) trapped on exactly that at d3d11+0x206a on 2026-12-01. */
+static int32_t RD32(const unsigned char *q) { int32_t v; memcpy(&v, q, sizeof v); return v; }
+static const unsigned char *RDPTR(const unsigned char *q) { const unsigned char *v; memcpy(&v, q, sizeof v); return v; }
+
 #define P(...) do { printf(__VA_ARGS__); fflush(stdout); } while (0)
 #define SENTINEL ((HRESULT)0x1234ABCD)
 
@@ -139,25 +145,25 @@ static void describe(const char *name, const unsigned char *fn)
          * bytes can look like E9/EB/FF25 and would fake further hops). */
         static const unsigned char ffs[9] = {0x48,0x8B,0xC4,0x48,0x89,0x58,0x20,0x55,0x5D};
         if (memcmp(p, ffs, sizeof ffs) == 0 && p[9] == 0xE9) {
-            next = p + 14 + *(const int32_t*)(p + 10);
+            next = p + 14 + RD32(p + 10);
             where(next, loc, sizeof loc, NULL);
             P("    hop %d: fast-forward sequence (jmp at +9) -> %p  (%s)\n", hop, (const void*)next, loc);
             dump32("bytes", next);
             if (readable(next, 16)) {
-                const uint32_t *w = (const uint32_t*)next;
+                uint32_t w[4]; memcpy(w, next, sizeof w);
                 P("    as ARM64 words: %08x %08x %08x %08x  (not decoded as x86; presumed ARM64EC)\n",
                   w[0], w[1], w[2], w[3]);
             }
             return;
         }
-        if (p[0] == 0xE9)                     next = p + 5 + *(const int32_t*)(p + 1);
+        if (p[0] == 0xE9)                     next = p + 5 + RD32(p + 1);
         else if (p[0] == 0xEB)                next = p + 2 + (int8_t)p[1];
         else if (p[0] == 0xFF && p[1] == 0x25) {
-            const unsigned char *slot = p + 6 + *(const int32_t*)(p + 2);
-            if (readable(slot, 8)) next = *(const unsigned char* const*)slot;
+            const unsigned char *slot = p + 6 + RD32(p + 2);
+            if (readable(slot, 8)) next = RDPTR(slot);
         } else if (p[0] == 0x48 && p[1] == 0xFF && p[2] == 0x25) {
-            const unsigned char *slot = p + 7 + *(const int32_t*)(p + 3);
-            if (readable(slot, 8)) next = *(const unsigned char* const*)slot;
+            const unsigned char *slot = p + 7 + RD32(p + 3);
+            if (readable(slot, 8)) next = RDPTR(slot);
         }
         if (!next) { P("    hop %d: first instruction is not a jump; stop here\n", hop); return; }
         where(next, loc, sizeof loc, NULL);

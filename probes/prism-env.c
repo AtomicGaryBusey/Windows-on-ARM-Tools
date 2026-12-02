@@ -62,9 +62,9 @@ static void describe_module(const char *label, HMODULE m)
     const IMAGE_DATA_DIRECTORY *lc = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG];
     chpe = "no load config";
     if (lc->VirtualAddress && lc->Size >= 4) {
-        uint32_t size = *(const uint32_t *)(b + lc->VirtualAddress);
+        uint32_t size; memcpy(&size, b + lc->VirtualAddress, 4);
         if (size >= 0x80) {
-            uint32_t ptr = *(const uint32_t *)(b + lc->VirtualAddress + 0x7C);
+            uint32_t ptr; memcpy(&ptr, b + lc->VirtualAddress + 0x7C, 4);
             chpe = ptr ? "CHPE metadata present (hybrid)" : "no CHPE metadata (plain x86)";
         } else chpe = "load config too small for CHPE field";
     }
